@@ -22,6 +22,11 @@ Provisioned Throughput (PT) on Vertex AI provides predictable performance and lo
   gcloud auth application-default login
   ```
 
+#### IAM Roles
+The authenticated principal must have the following IAM roles on the target project(s):
+- **Monitoring Viewer** (`roles/monitoring.viewer`): Required to fetch usage and quota metrics.
+- **Vertex AI Viewer** (`roles/aiplatform.viewer`): Recommended for visibility into model resources.
+
 ### Steps
 
 ```bash

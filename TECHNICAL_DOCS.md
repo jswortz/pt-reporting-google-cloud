@@ -77,6 +77,18 @@ Model weights and GSU conversion rates are sourced from the [official Provisione
     - `analyzer.py`: GSU constants and utilization math.
     - `metrics_util.py`: Dynamic model discovery and Cloud Monitoring data fetching.
     - `pdf_generator.py`: PDF report styling and layout.
+
+## Authentication & Permissions
+
+The PT Opportunity Reporter interacts with Google Cloud Monitoring to retrieve usage metrics.
+
+### Required Permissions
+The following specific permission is required for metric data retrieval:
+- `monitoring.timeSeries.list`: Allows the tool to query the `aiplatform.googleapis.com` metric namespace.
+
+### Recommended IAM Roles
+- **Monitoring Viewer** (`roles/monitoring.viewer`): The simplest way to grant necessary read-only access to monitoring data.
+- **Vertex AI Viewer** (`roles/aiplatform.viewer`): Strongly recommended to ensure the tool can consistently identify and metadata-tag model usage patterns across the project.
 ## Synchronization & Integrity
 To ensure model weights remain accurate as Vertex AI evolves, the tool includes a synchronization and integrity checking mechanism.
 
