@@ -197,12 +197,20 @@ def analyze_utilization(df_rpm, df_in_tpm, df_out_tpm, model_id):
     profile = get_profile(model_id)
     if not profile:
         return {
+            "model_id": model_id,
             "peak_rpm": peak_rpm,
+            "peak_in_tpm": peak_in_tpm,
+            "peak_out_tpm": peak_out_tpm,
             "peak_tpm": peak_in_tpm + peak_out_tpm,
             "total_429s": total_429s,
             "required_gsus": 0,
             "gsu_by_tpm": 0,
             "gsu_by_rpm": 0,
+            "tpm_weight": 0,
+            "rpm_weight": 0,
+            "input_burndown": 1.0,
+            "output_burndown": 1.0,
+            "tps_per_gsu": 0,
             "strategy": "Incompatible",
             "recommendation": f"Model {model_id} constants not vetted. Cannot provide recommendation.",
             "spikiness_ratio": spikiness_ratio,
@@ -234,6 +242,7 @@ def analyze_utilization(df_rpm, df_in_tpm, df_out_tpm, model_id):
         recommendation = "Maintain Standard PayGo. Utilization is well within shared capacity limits."
 
     return {
+        "model_id": model_id,
         "peak_rpm": peak_rpm,
         "peak_in_tpm": peak_in_tpm,
         "peak_out_tpm": peak_out_tpm,
@@ -244,6 +253,9 @@ def analyze_utilization(df_rpm, df_in_tpm, df_out_tpm, model_id):
         "gsu_by_rpm": gsu_by_rpm,
         "tpm_weight": tpm_weight,
         "rpm_weight": rpm_weight,
+        "input_burndown": profile.get("input_burndown", 1.0),
+        "output_burndown": profile.get("output_burndown", 1.0),
+        "tps_per_gsu": profile.get("tps_per_gsu"),
         "strategy": strategy,
         "recommendation": recommendation,
         "spikiness_ratio": spikiness_ratio,

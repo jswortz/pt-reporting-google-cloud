@@ -13,9 +13,11 @@ def main():
     parser.add_argument("--scrape-pt-data", action="store_true", help="Scrape latest PT GSU rates from official docs before running")
 
     args = parser.parse_args()
+    synced = False
     if args.scrape_pt_data:
         print("\n--- Model Rate Synchronization ---")
         rate_sync.sync_flow()
+        synced = True
         print("----------------------------------\n")
     hours = args.days * 24
 
@@ -76,7 +78,7 @@ def main():
     # 3. Consolidated Report Generation
     print(f"\nFinalizing Executive PDF report: {args.output}...")
     pdf_generator.generate_pdf_report(
-        args.project, all_analyses, model_charts, args.output
+        args.project, all_analyses, model_charts, args.output, synced=synced
     )
 
     print(f"---------------------------------------------")

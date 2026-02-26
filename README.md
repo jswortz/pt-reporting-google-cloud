@@ -23,6 +23,8 @@ Provisioned Throughput (PT) on Vertex AI provides predictable performance and lo
   ```
 
 ### Steps
+
+```bash
 uv sync
 
 # Install as a CLI tool (optional)
