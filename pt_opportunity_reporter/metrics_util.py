@@ -17,7 +17,8 @@ TPM_METRICS = [
     "aiplatform.googleapis.com/quota/online_prediction_tokens_per_minute_per_base_model/usage",
     "aiplatform.googleapis.com/publisher/online_serving/token_count",
     "aiplatform.googleapis.com/publisher/online_serving/tokens",
-    "aiplatform.googleapis.com/quota/online_prediction_input_tokens_per_minute_per_base_model/usage"
+    "aiplatform.googleapis.com/quota/online_prediction_input_tokens_per_minute_per_base_model/usage",
+    "aiplatform.googleapis.com/publisher/online_serving/output_token_count"
 ]
 
 # Granular metrics for GSU calculation
@@ -122,9 +123,10 @@ def list_active_models(project_id: str, duration_hours: int = 168):
     # If no models found, return empty list (no fallbacks)
     return list(models)
 
-def fetch_metrics(project_id: str, model_id: str, metric_types: list, duration_hours: int = 24):
+def fetch_metrics(project_id: str, model_id: str, metric_types: list, duration_hours: int = 24, label_filter: dict = None):
     """
     Fetches metrics from Google Cloud Monitoring.
+    Optional label_filter: dict for metric label filtering (e.g. {"type": "input"})
     """
     if isinstance(metric_types, str):
         metric_types = [metric_types]
@@ -144,6 +146,10 @@ def fetch_metrics(project_id: str, model_id: str, metric_types: list, duration_h
     
     for metric_type in metric_types:
         filter_str = f'metric.type = "{metric_type}"'
+        if label_filter:
+            for k, v in label_filter.items():
+                filter_str += f' AND metric.labels.{k} = "{v}"'
+                
         try:
             pages = client.list_time_series(
                 request={
@@ -217,8 +223,24 @@ def get_token_counts(project_id: str, model_id: str, hours: int = 24):
 def get_token_breakdown(project_id: str, model_id: str, hours: int = 24):
     """
     Fetches input and output tokens separately for accurate GSU burndown calculation.
+    Supports both legacy Gemini metrics and newer Claude publisher metrics.
     """
-    input_df = fetch_metrics(project_id, model_id, INPUT_TOKEN_METRICS, hours)
-    output_df = fetch_metrics(project_id, model_id, OUTPUT_TOKEN_METRICS, hours)
+    # 1. Try Publisher Token Count (Claude style)
+    input_df = fetch_metrics(project_id, model_id, ["aiplatform.googleapis.com/publisher/online_serving/token_count"], hours, label_filter={"type": "input"})
+    output_df = fetch_metrics(project_id, model_id, ["aiplatform.googleapis.com/publisher/online_serving/token_count"], hours, label_filter={"type": "output"})
+    
+    # 2. Add input-only cache metrics if present (also for Claude)
+    cache_read_df = fetch_metrics(project_id, model_id, ["aiplatform.googleapis.com/publisher/online_serving/token_count"], hours, label_filter={"type": "cache_read_input"})
+    if not cache_read_df.empty:
+        if input_df.empty:
+            input_df = cache_read_df
+        else:
+            input_df = pd.concat([input_df, cache_read_df]).groupby("timestamp")["value"].sum().reset_index()
+
+    # 3. Fallback to Gemini/Quota metrics if still empty
+    if input_df.empty:
+        input_df = fetch_metrics(project_id, model_id, INPUT_TOKEN_METRICS, hours)
+    if output_df.empty:
+        output_df = fetch_metrics(project_id, model_id, OUTPUT_TOKEN_METRICS, hours)
     
     return input_df, output_df

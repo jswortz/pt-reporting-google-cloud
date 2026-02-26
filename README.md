@@ -13,16 +13,23 @@ Provisioned Throughput (PT) on Vertex AI provides predictable performance and lo
 
 *Note: This tool provides recommendations only. It does not automatically provision or delete capacity.*
 
-## Installation
+### Prerequisites
 
-This project uses `uv` for dependency management.
+- `uv` (for dependency management)
+- `gcloud` CLI installed and authenticated:
+  ```bash
+  gcloud auth login
+  gcloud auth application-default login
+  ```
+
+#### IAM Roles
+The authenticated principal must have the following IAM roles on the target project(s):
+- **Monitoring Viewer** (`roles/monitoring.viewer`): Required to fetch usage and quota metrics.
+- **Vertex AI Viewer** (`roles/aiplatform.viewer`): Recommended for visibility into model resources.
+
+### Steps
 
 ```bash
-# Clone the repository
-git clone <repository-url>
-cd pt-reporting-google-cloud
-
-# Install dependencies and create a virtual environment
 uv sync
 
 # Install as a CLI tool (optional)
@@ -45,16 +52,5 @@ pt-reporter --project YOUR_PROJECT_ID --model gemini-1.5-pro
 pt-reporter --project YOUR_PROJECT_ID --days 30 --output monthly_report.pdf
 ```
 
-### AI Agent
-This tool includes a built-in AI agent (powered by ADK) that can be interacted with directly for ad-hoc analysis.
-
-```bash
-# Run the agent in CLI mode
-adk run pt_opportunity_reporter
-
-# Start the agent web interface
-adk web pt_opportunity_reporter
-```
-
-## Technical Details
+### Technical Details
 For details on calculation logic, GSU weights, and project structure, see [TECHNICAL_DOCS.md](TECHNICAL_DOCS.md).

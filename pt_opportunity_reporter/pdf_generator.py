@@ -29,11 +29,12 @@ class CapacityReportPDF(FPDF):
         self.set_font("helvetica", "", 12)
         self.cell(0, 8, str(value), ln=1)
 
-def generate_pdf_report(project_id, analyses, charts, output_filename="capacity_report.pdf"):
+def generate_pdf_report(project_id, analyses, charts, output_filename="capacity_report.pdf", synced=False):
     """
     Generates a multi-model executive report.
     analyses: List of analysis dictionaries.
     charts: Dict mapping model_id to (rpm_chart_path, tpm_chart_path).
+    synced: Bool indicating if rates were recently synced from documentation.
     """
     pdf = CapacityReportPDF()
     pdf.set_auto_page_break(auto=True, margin=15)
@@ -41,12 +42,14 @@ def generate_pdf_report(project_id, analyses, charts, output_filename="capacity_
     
     # 1. Executive Project Summary
     pdf.chapter_title(f"Project Overview: {project_id}")
+    source_info = "Official Documentation (Synced)" if synced else "Local Built-in Profiles"
     pdf.chapter_body(
         f"This executive report provides a consolidated view of Provisioned Throughput (PT) "
-        f"utilization and capacity recommendations for all active models in project '{project_id}'."
+        f"utilization and capacity recommendations for all active models in project '{project_id}'. "
+        f"Model weights and burndown rates are sourced from: {source_info}."
     )
     
-    # Summary Table
+    # Summary Table (unchanged)
     pdf.set_font("helvetica", "B", 10)
     pdf.set_fill_color(200, 220, 255)
     pdf.cell(50, 10, "Model", 1, 0, 'C', True)
@@ -77,7 +80,7 @@ def generate_pdf_report(project_id, analyses, charts, output_filename="capacity_
         pdf.chapter_title(f"Model Detail: {m_id}")
         
         pdf.add_metric("Peak RPM", f"{analysis['peak_rpm']:.2f}")
-        pdf.add_metric("Peak TPM", f"{analysis['peak_tpm']:.2f}")
+        pdf.add_metric("Peak TPM (Input + Output)", f"{analysis['peak_tpm']:.0f}")
         pdf.add_metric("Avg RPM", f"{analysis['avg_rpm']:.2f}")
         pdf.add_metric("Spikiness Ratio", f"{analysis['spikiness_ratio']:.2f}")
         
@@ -90,7 +93,15 @@ def generate_pdf_report(project_id, analyses, charts, output_filename="capacity_
         pdf.ln(5)
         
         pdf.chapter_title("GSU Calculation Breakdown")
-        pdf.add_metric("TPM Constraint", f"{analysis['peak_tpm']:.0f} / {analysis['tpm_weight']} = {analysis['gsu_by_tpm']:.2f} GSUs")
+        
+        # Breakdown of weights
+        pdf.add_metric("TPM Calculation", 
+            f"(Peak_In_TPM * {analysis['input_burndown']} + Peak_Out_TPM * {analysis['output_burndown']}) / 60")
+        pdf.add_metric("Token Result", f"{analysis['peak_in_tpm']:.0f}* {analysis['input_burndown']} + {analysis['peak_out_tpm']:.0f}* {analysis['output_burndown']} / 60 = {((analysis['peak_in_tpm'] * analysis['input_burndown']) + (analysis['peak_out_tpm'] * analysis['output_burndown']))/60:.2f} TPS")
+        pdf.add_metric("Throughput (TPS) / GSU", str(analysis['tps_per_gsu']))
+        pdf.add_metric("TPM Constraint", f"{analysis['gsu_by_tpm']:.2f} GSUs")
+        pdf.ln(2)
+        pdf.add_metric("RPM / GSU", str(analysis['rpm_weight']))
         pdf.add_metric("RPM Constraint", f"{analysis['peak_rpm']:.1f} / {analysis['rpm_weight']} = {analysis['gsu_by_rpm']:.2f} GSUs")
         pdf.add_metric("Limiting Factor", "RPM" if analysis['gsu_by_rpm'] > analysis['gsu_by_tpm'] else "TPM")
         pdf.ln(5)

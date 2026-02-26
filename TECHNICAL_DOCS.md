@@ -19,7 +19,14 @@ python3 capacity_reporter.py --project YOUR_PROJECT_ID --days 30
 # Specify output filename
 python3 capacity_reporter.py --project YOUR_PROJECT_ID --output my_report.pdf
 
-```
+### CLI Arguments
+| Flag | Description | Default |
+|------|-------------|---------|
+| `--project` | **(Required)** Google Cloud Project ID. | - |
+| `--model` | Specific model ID to analyze. | Scans project |
+| `--days` | Lookback duration in days. | 14 |
+| `--output` | Target filename for PDF report. | executive_capacity.pdf |
+| `--scrape-pt-data` | **Sync weight constants** by scraping official Google documentation before analysis. | False |
 
 ## Calculation Logic
 
@@ -47,6 +54,7 @@ If 429 errors are detected:
 - Charts include a secondary axis showing 429 error counts over time.
 
 ## Model Reference (Latest GSU Weights)
+Model weights and GSU conversion rates are sourced from the [official Provisioned Throughput documentation](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/provisioned-throughput/supported-models).
 
 | Model Category | Model ID | TPS/GSU | RPM/GSU | Input Burndown | Output Burndown |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -69,5 +77,33 @@ If 429 errors are detected:
     - `analyzer.py`: GSU constants and utilization math.
     - `metrics_util.py`: Dynamic model discovery and Cloud Monitoring data fetching.
     - `pdf_generator.py`: PDF report styling and layout.
-    - `rate_sync.py`: Integrity checker for model rates.
-    - `visualizer.py`: Chart generation using Matplotlib.
+
+## Authentication & Permissions
+
+The PT Opportunity Reporter interacts with Google Cloud Monitoring to retrieve usage metrics.
+
+### Required Permissions
+The following specific permission is required for metric data retrieval:
+- `monitoring.timeSeries.list`: Allows the tool to query the `aiplatform.googleapis.com` metric namespace.
+
+### Recommended IAM Roles
+- **Monitoring Viewer** (`roles/monitoring.viewer`): The simplest way to grant necessary read-only access to monitoring data.
+- **Vertex AI Viewer** (`roles/aiplatform.viewer`): Strongly recommended to ensure the tool can consistently identify and metadata-tag model usage patterns across the project.
+## Synchronization & Integrity
+To ensure model weights remain accurate as Vertex AI evolves, the tool includes a synchronization and integrity checking mechanism.
+
+### Integrity Checker
+Run the following command to verify that local `analyzer.py` constants match the latest verified source of truth:
+```bash
+python3 -m pt_opportunity_reporter.rate_sync
+```
+
+### Data Freshness & Scraper Source
+The GSU weights and burndown rates are periodically synchronized from the [Official Vertex AI Provisioned Throughput Models Table](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/provisioned-throughput/supported-models).
+
+To ensure data freshness:
+1.  **Manual Check**: Run `rate_sync.py`. It compares current code against `SCRAPED_DATA` (updated regularly by maintainers).
+2.  **Automated Scraping**: An automated scraping utility (using Playwright) can be run to fetch the latest tables from the documentation. The scraper parses the HTML tables, extracts weighted TPS/RPM and burndown values, and updates the `SCRAPED_DATA` dictionary in `rate_sync.py`.
+3.  **CI/CD Integration**: The `rate_sync.py` script is designed to return a non-zero exit code if discrepancies are found, making it ideal for pre-deployment checks.
+
+This ensures the reporter never provides stale recommendations based on deprecated weights.
