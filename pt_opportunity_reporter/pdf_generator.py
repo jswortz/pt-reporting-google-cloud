@@ -47,21 +47,26 @@ def generate_pdf_report(project_id, analyses, charts, output_filename="capacity_
     )
     
     # Summary Table
-    pdf.set_font("helvetica", "B", 11)
+    pdf.set_font("helvetica", "B", 10)
     pdf.set_fill_color(200, 220, 255)
     pdf.cell(50, 10, "Model", 1, 0, 'C', True)
-    pdf.cell(30, 10, "Peak RPM", 1, 0, 'C', True)
-    pdf.cell(30, 10, "Peak TPM", 1, 0, 'C', True)
-    pdf.cell(30, 10, "GSUs", 1, 0, 'C', True)
-    pdf.cell(50, 10, "Strategy", 1, 1, 'C', True)
+    pdf.cell(25, 10, "Peak RPM", 1, 0, 'C', True)
+    pdf.cell(25, 10, "Peak TPM", 1, 0, 'C', True)
+    pdf.cell(25, 10, "429 Errs", 1, 0, 'C', True)
+    pdf.cell(20, 10, "GSUs", 1, 0, 'C', True)
+    pdf.cell(45, 10, "Strategy", 1, 1, 'C', True)
     
-    pdf.set_font("helvetica", "", 10)
+    pdf.set_font("helvetica", "", 9)
     for analysis in analyses:
         pdf.cell(50, 10, analysis['model_id'], 1)
-        pdf.cell(30, 10, f"{analysis['peak_rpm']:.1f}", 1, 0, 'C')
-        pdf.cell(30, 10, f"{analysis['peak_tpm'] / 1000:.1f}k", 1, 0, 'C')
-        pdf.cell(30, 10, str(analysis['required_gsus']), 1, 0, 'C')
-        pdf.cell(50, 10, analysis['strategy'], 1, 1, 'C')
+        pdf.cell(25, 10, f"{analysis['peak_rpm']:.1f}", 1, 0, 'C')
+        pdf.cell(25, 10, f"{analysis['peak_tpm'] / 1000:.1f}k", 1, 0, 'C')
+        err_val = int(analysis.get('total_429s', 0))
+        pdf.set_text_color(190, 0, 0) if err_val > 0 else pdf.set_text_color(0, 0, 0)
+        pdf.cell(25, 10, str(err_val), 1, 0, 'C')
+        pdf.set_text_color(0, 0, 0)
+        pdf.cell(20, 10, str(analysis['required_gsus']), 1, 0, 'C')
+        pdf.cell(45, 10, analysis['strategy'], 1, 1, 'C')
     
     pdf.ln(10)
     
@@ -75,6 +80,13 @@ def generate_pdf_report(project_id, analyses, charts, output_filename="capacity_
         pdf.add_metric("Peak TPM", f"{analysis['peak_tpm']:.2f}")
         pdf.add_metric("Avg RPM", f"{analysis['avg_rpm']:.2f}")
         pdf.add_metric("Spikiness Ratio", f"{analysis['spikiness_ratio']:.2f}")
+        
+        total_429s = int(analysis.get('total_429s', 0))
+        if total_429s > 0:
+            pdf.set_text_color(190, 0, 0)
+            pdf.add_metric("Total 429 Errors", str(total_429s))
+            pdf.set_text_color(0, 0, 0)
+        
         pdf.ln(5)
         
         pdf.chapter_title("GSU Calculation Breakdown")
@@ -83,9 +95,19 @@ def generate_pdf_report(project_id, analyses, charts, output_filename="capacity_
         pdf.add_metric("Limiting Factor", "RPM" if analysis['gsu_by_rpm'] > analysis['gsu_by_tpm'] else "TPM")
         pdf.ln(5)
         
+        if total_429s > 0:
+            pdf.chapter_title("Error Analysis")
+            pdf.chapter_body(
+                f"Significant blockage detected for {m_id}. The project encountered {total_429s} "
+                f"quota-exceeded (429) errors in the analysis window. This indicates that current shared "
+                f"quota is insufficient for the workload requirements."
+            )
+            pdf.ln(5)
+
         pdf.chapter_title("Recommendation")
         pdf.set_font("helvetica", "B", 12)
-        pdf.set_text_color(190, 0, 0)
+        if analysis['strategy'] == "Critical Blockage":
+            pdf.set_text_color(190, 0, 0)
         pdf.multi_cell(0, 8, analysis['recommendation'])
         pdf.set_text_color(0, 0, 0)
         pdf.ln(5)
@@ -100,6 +122,6 @@ def generate_pdf_report(project_id, analyses, charts, output_filename="capacity_
             if pdf.get_y() > 220:
                 pdf.add_page()
             pdf.image(tpm_path, x=10, w=180)
-
+    
     pdf.output(output_filename)
     return output_filename

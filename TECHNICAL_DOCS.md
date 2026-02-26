@@ -31,22 +31,37 @@ We fetch:
 - **TPM (Tokens Per Minute)**: Peak input + output token usage.
 
 ### 2. GSU Conversion
-Different models have different weights for RPM and TPM.
-- **Weights**: Each model has a predefined `GSU_PER_RPM` and `GSU_PER_1K_TPM` constant.
-- **Calculations**:
-    - `GSU_from_RPM = Peak_RPM * GSU_PER_RPM`
-    - `GSU_from_TPM = (Peak_TPM / 1000) * GSU_PER_1K_TPM`
+Calculations account for distinct burndown rates for input and output tokens.
+- **Formulas**:
+    - `Throughput (TPS) = (Peak_Input_TPM * Input_Burndown + Peak_Output_TPM * Output_Burndown) / 60`
+    - `GSU_from_TPM = Throughput / TPS_per_GSU`
+    - `GSU_from_RPM = Peak_RPM / RPM_per_GSU`
+- **Final Requirement**: `Required_GSUs = ceil(max(GSU_from_TPM, GSU_from_RPM))`
 
-### 3. Bottleneck Identification
-The required PT is the **maximum** of the RPM-based GSU and the TPM-based GSU.
-- If `GSU_from_RPM > GSU_from_TPM`, the model is **RPM-constrained**.
-- If `GSU_from_TPM > GSU_from_RPM`, the model is **TPM-constrained**.
+### 3. Bottleneck Identification & 429 Errors
+The tool identifies whether TPM or RPM is the limiting factor. It also tracks **429 (Quota Exceeded) Errors** to prioritize models experiencing active capacity constraints.
 
-### 4. ROI Scoring
-A simple ROI score (0-100) is calculated based on:
-- **Usage Density**: How consistently the model is used.
-- **Peak Volume**: Higher volume models are better candidates for PT.
-- **Error Rates**: Models seeing 429 errors are prioritized for capacity planning.
+If 429 errors are detected:
+- The strategy is marked as **Critical Blockage**.
+- Recommendation is escalated to **URGENT**, advising immediate GSU purchase.
+- Charts include a secondary axis showing 429 error counts over time.
+
+## Model Reference (Latest GSU Weights)
+
+| Model Category | Model ID | TPS/GSU | RPM/GSU | Input Burndown | Output Burndown |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Google** | gemini-2.0-flash-001 | 3360 | 1000 | 1.0 | 4.0 |
+| | gemini-2.5-pro | 650 | 200 | 1.0 | 8.0 |
+| | gemini-3.1-pro-preview | 500 | 150 | 1.0 | 6.0 |
+| **Partner** | claude-3.5-sonnet-v2 | 350 | 21 | 1.0 | 5.0 |
+| | claude-3-haiku | 4200 | 252 | 1.0 | 5.0 |
+| **Open** | deepseek-v3.2-maas | 1680 | 100 | 1.0 | 4.0 |
+| | llama-3.3-70b-instruct | 1400 | 84 | 1.0 | 1.0 |
+
+*Note: For models with tiered burndown rates (e.g. Gemini 2.5 Pro at >200k tokens), these calculations assume the base tier (<=200k tokens) consumption.*
+
+> [!NOTE]
+> For models with tiered burndown rates (e.g., Gemini 3.1 Pro), the tool currently uses the base rate (<= 200k tokens) for GSU projections.
 
 ## Directory Structure
 - `capacity_reporter.py`: CLI entry point and orchestration.
@@ -54,4 +69,5 @@ A simple ROI score (0-100) is calculated based on:
     - `analyzer.py`: GSU constants and utilization math.
     - `metrics_util.py`: Dynamic model discovery and Cloud Monitoring data fetching.
     - `pdf_generator.py`: PDF report styling and layout.
+    - `rate_sync.py`: Integrity checker for model rates.
     - `visualizer.py`: Chart generation using Matplotlib.

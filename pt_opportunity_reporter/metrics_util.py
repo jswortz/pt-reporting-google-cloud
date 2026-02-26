@@ -12,11 +12,32 @@ RPM_METRICS = [
 ]
 
 TPM_METRICS = [
+    "aiplatform.googleapis.com/publisher/online_serving/consumed_token_throughput",
     "aiplatform.googleapis.com/quota/generate_content_input_tokens_per_minute_per_base_model/usage",
     "aiplatform.googleapis.com/quota/online_prediction_tokens_per_minute_per_base_model/usage",
     "aiplatform.googleapis.com/publisher/online_serving/token_count",
     "aiplatform.googleapis.com/publisher/online_serving/tokens",
     "aiplatform.googleapis.com/quota/online_prediction_input_tokens_per_minute_per_base_model/usage"
+]
+
+# Granular metrics for GSU calculation
+# Refs: 
+# https://docs.cloud.google.com/vertex-ai/generative-ai/docs/provisioned-throughput/measure-provisioned-throughput
+# https://docs.cloud.google.com/vertex-ai/generative-ai/docs/provisioned-throughput/purchase-provisioned-throughput
+
+INPUT_TOKEN_METRICS = [
+    "aiplatform.googleapis.com/quota/generate_content_input_tokens_per_minute_per_base_model/usage",
+    "aiplatform.googleapis.com/quota/online_prediction_input_tokens_per_minute_per_base_model/usage"
+]
+
+OUTPUT_TOKEN_METRICS = [
+    "aiplatform.googleapis.com/publisher/online_serving/output_token_count"
+]
+
+EXCEEDED_METRICS = [
+    "aiplatform.googleapis.com/quota/generate_content_requests_per_minute_per_project_per_base_model/exceeded",
+    "aiplatform.googleapis.com/quota/online_prediction_requests_per_base_model/exceeded",
+    "aiplatform.googleapis.com/quota/online_prediction_tokens_per_minute_per_base_model/exceeded"
 ]
 
 # Non-model IDs to exclude
@@ -43,6 +64,10 @@ def normalize_model_id(model_id: str) -> str:
             model_id = model_id[len(prefix):]
             break
             
+    # Remove version suffixes like @20240620
+    if "@" in model_id:
+        model_id = model_id.split("@")[0]
+        
     return model_id
 
 # Legacy constants for compatibility if needed, but we should use the sets above
@@ -94,16 +119,12 @@ def list_active_models(project_id: str, duration_hours: int = 168):
         except Exception as e:
             print(f"Warning: Discovery for {metric_type} failed: {e}")
             
-    # Fallback to popular models if none discovered (to ensure we check them)
-    if not models:
-        fallback_models = ["gemini-1.5-pro", "gemini-1.5-flash", "claude-3-5-sonnet"]
-        print(f"Note: No active models discovered. Checking fallbacks: {fallback_models}")
-        return fallback_models
-        
+    # If no models found, return empty list (no fallbacks)
     return list(models)
+
 def fetch_metrics(project_id: str, model_id: str, metric_types: list, duration_hours: int = 24):
     """
-    Fetches metrics from Google Cloud Monitoring, trying multiple metric types.
+    Fetches metrics from Google Cloud Monitoring.
     """
     if isinstance(metric_types, str):
         metric_types = [metric_types]
@@ -145,16 +166,10 @@ def fetch_metrics(project_id: str, model_id: str, metric_types: list, duration_h
                     
                 norm_series_model_id = normalize_model_id(series_model_id)
                 
-                # If model_id is specified, skip if it doesn't match normalized ID
+                # Verify model ID
                 if model_id and normalize_model_id(model_id) != norm_series_model_id:
                     continue
 
-                # For token_count, filter for input tokens to avoid double counting
-                label_type = labels.get("type", "").lower()
-                if "token_count" in metric_type or "tokens" in metric_type:
-                    if label_type and "output" in label_type:
-                        continue
-                
                 for point in series.points:
                     all_results.append({
                         "timestamp": point.interval.start_time,
@@ -171,9 +186,39 @@ def fetch_metrics(project_id: str, model_id: str, metric_types: list, duration_h
     return df
 
 def get_rpm_and_429s(project_id: str, model_id: str, hours: int = 24):
-    """Fetches RPM counts using all available metrics."""
-    return fetch_metrics(project_id, model_id, RPM_METRICS, hours)
+    """Fetches RPM counts and 429 error counts."""
+    rpm_df = fetch_metrics(project_id, model_id, RPM_METRICS, hours)
+    error_df = fetch_metrics(project_id, model_id, EXCEEDED_METRICS, hours)
+    
+    if error_df.empty:
+        if not rpm_df.empty:
+            rpm_df["error_count"] = 0
+            return rpm_df
+        return pd.DataFrame()
+    
+    # Merge and handle missing timestamps
+    if rpm_df.empty:
+        error_df.rename(columns={"value": "error_count"}, inplace=True)
+        error_df["value"] = 0
+        return error_df
+        
+    merged = pd.merge(rpm_df, error_df, on="timestamp", how="outer", suffixes=("", "_err")).fillna(0)
+    merged.rename(columns={"value_err": "error_count"}, inplace=True)
+    return merged
+
+def get_error_counts(project_id: str, model_id: str, hours: int = 24):
+    """Fetches 429 error counts using 'exceeded' metrics."""
+    return fetch_metrics(project_id, model_id, EXCEEDED_METRICS, hours)
 
 def get_token_counts(project_id: str, model_id: str, hours: int = 24):
-    """Fetches token counts using all available metrics."""
+    """Fetches total token counts using vetted metrics."""
     return fetch_metrics(project_id, model_id, TPM_METRICS, hours)
+
+def get_token_breakdown(project_id: str, model_id: str, hours: int = 24):
+    """
+    Fetches input and output tokens separately for accurate GSU burndown calculation.
+    """
+    input_df = fetch_metrics(project_id, model_id, INPUT_TOKEN_METRICS, hours)
+    output_df = fetch_metrics(project_id, model_id, OUTPUT_TOKEN_METRICS, hours)
+    
+    return input_df, output_df

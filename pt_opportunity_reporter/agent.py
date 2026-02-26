@@ -10,14 +10,9 @@ import os
 async def query_metrics(tool_context: ToolContext, project_id: str, model_id: str = "gemini-1.5-pro"):
     """
     Queries Cloud Monitoring for RPM and TPM metrics for a specific project and model.
-    Use 'mock-project' as project_id for a demonstration with simulated data.
     """
-    if project_id == "mock-project":
-        from . import mock_data
-        rpm_df, tpm_df = mock_data.generate_mock_data(spiky=True)
-    else:
-        rpm_df = metrics_util.get_rpm_and_429s(project_id, model_id)
-        tpm_df = metrics_util.get_token_counts(project_id, model_id)
+    rpm_df = metrics_util.get_rpm_and_429s(project_id, model_id)
+    tpm_df = metrics_util.get_token_counts(project_id, model_id)
     
     analysis = analyzer.analyze_utilization(rpm_df, tpm_df, model_id)
     
@@ -26,14 +21,9 @@ async def query_metrics(tool_context: ToolContext, project_id: str, model_id: st
 async def generate_capacity_report(tool_context: ToolContext, project_id: str, model_id: str = "gemini-1.5-pro"):
     """
     Generates a comprehensive capacity planning report with recommendations and charts.
-    Use 'mock-project' as project_id for a demonstration with simulated data.
     """
-    if project_id == "mock-project":
-        from . import mock_data
-        rpm_df, tpm_df = mock_data.generate_mock_data(spiky=True)
-    else:
-        rpm_df = metrics_util.get_rpm_and_429s(project_id, model_id)
-        tpm_df = metrics_util.get_token_counts(project_id, model_id)
+    rpm_df = metrics_util.get_rpm_and_429s(project_id, model_id)
+    tpm_df = metrics_util.get_token_counts(project_id, model_id)
     
     analysis = analyzer.analyze_utilization(rpm_df, tpm_df, model_id)
     
@@ -71,7 +61,7 @@ agent = Agent(
     1. Query metrics for RPM/TPM and 429 errors.
     2. Generate a comprehensive capacity report with recommendations.
     
-    When a user provides a project ID, start by querying the metrics. Use 'mock-project' for demonstration purposes.
+    When a user provides a project ID, start by querying the metrics.
     """,
     tools=[query_metrics, generate_capacity_report]
 )

@@ -6,11 +6,10 @@ from pt_opportunity_reporter import metrics_util, analyzer, visualizer, pdf_gene
 
 def main():
     parser = argparse.ArgumentParser(description="Vertex AI PT Opportunity Reporter & Capacity Planner")
-    parser.add_argument("--project", required=True, help="GCP Project ID (use 'mock-project' for demo)")
+    parser.add_argument("--project", required=True, help="GCP Project ID")
     parser.add_argument("--model", help="Model ID (leave blank to scan project for all active models)")
     parser.add_argument("--days", type=int, default=14, help="Lookback duration in days (default: 14)")
     parser.add_argument("--output", default="executive_capacity_report.pdf", help="Output PDF filename")
-    parser.add_argument("--mock", action="store_true", help="Force mock data regardless of project ID")
 
     args = parser.parse_args()
     hours = args.days * 24
@@ -23,10 +22,7 @@ def main():
 
     # 1. Discovery
     model_list = []
-    if args.project == "mock-project" or args.mock:
-        model_list = ["gemini-1.5-pro", "gemini-1.5-flash", "claude-3-5-sonnet"]
-        print(f"Mock discovery: {model_list}")
-    elif args.model:
+    if args.model:
         model_list = [args.model]
         print(f"Using specified model: {args.model}")
     else:
@@ -44,30 +40,25 @@ def main():
     for model_id in model_list:
         print(f"\nProcessing model: {model_id}")
         
-        # 2a. Data Ingestion
-        if args.project == "mock-project" or args.mock:
-            from pt_opportunity_reporter import mock_data
-            # Vary spikiness for different mock models
-            spiky = (model_id == "gemini-1.5-flash")
-            rpm_df, tpm_df = mock_data.generate_mock_data(hours=hours, spiky=spiky)
-        else:
-            print(f"  Fetching metrics...")
-            rpm_df = metrics_util.get_rpm_and_429s(args.project, model_id, hours)
-            tpm_df = metrics_util.get_token_counts(args.project, model_id, hours)
+        print(f"  Fetching metrics...")
+        rpm_df = metrics_util.get_rpm_and_429s(args.project, model_id, hours)
+        in_tpm_df, out_tpm_df = metrics_util.get_token_breakdown(args.project, model_id, hours)
 
-        if rpm_df.empty or tpm_df.empty:
-            print(f"  Skipping {model_id}: No data points found.")
+        if rpm_df.empty or in_tpm_df.empty or out_tpm_df.empty:
+            print(f"  Skipping {model_id}: Insufficient data points found (RPM: {len(rpm_df)}, In-TPM: {len(in_tpm_df)}, Out-TPM: {len(out_tpm_df)}).")
             continue
 
         # 2b. Analysis
-        print(f"  Analyzing patterns...")
-        analysis = analyzer.analyze_utilization(rpm_df, tpm_df, model_id)
+        print(f"  Analyzing patterns using official burndown rates...")
+        analysis = analyzer.analyze_utilization(rpm_df, in_tpm_df, out_tpm_df, model_id)
         analysis['project_id'] = args.project
         analysis['model_id'] = model_id
         all_analyses.append(analysis)
 
         # 2c. Visualization
         print(f"  Generating charts...")
+        # Use total TPM for charts as before, or combine in_tpm and out_tpm
+        tpm_df = pd.concat([in_tpm_df, out_tpm_df]).groupby("timestamp")["value"].sum().reset_index()
         rpm_chart_path, tpm_chart_path = visualizer.create_utilization_charts(
             rpm_df, tpm_df, args.project, model_id
         )
