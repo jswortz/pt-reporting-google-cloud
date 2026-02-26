@@ -47,6 +47,7 @@ If 429 errors are detected:
 - Charts include a secondary axis showing 429 error counts over time.
 
 ## Model Reference (Latest GSU Weights)
+Model weights and GSU conversion rates are sourced from the [official Provisioned Throughput documentation](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/provisioned-throughput/supported-models).
 
 | Model Category | Model ID | TPS/GSU | RPM/GSU | Input Burndown | Output Burndown |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -69,5 +70,21 @@ If 429 errors are detected:
     - `analyzer.py`: GSU constants and utilization math.
     - `metrics_util.py`: Dynamic model discovery and Cloud Monitoring data fetching.
     - `pdf_generator.py`: PDF report styling and layout.
-    - `rate_sync.py`: Integrity checker for model rates.
-    - `visualizer.py`: Chart generation using Matplotlib.
+## Synchronization & Integrity
+To ensure model weights remain accurate as Vertex AI evolves, the tool includes a synchronization and integrity checking mechanism.
+
+### Integrity Checker
+Run the following command to verify that local `analyzer.py` constants match the latest verified source of truth:
+```bash
+python3 -m pt_opportunity_reporter.rate_sync
+```
+
+### Data Freshness & Scraper Source
+The GSU weights and burndown rates are periodically synchronized from the [Official Vertex AI Provisioned Throughput Models Table](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/provisioned-throughput/supported-models).
+
+To ensure data freshness:
+1.  **Manual Check**: Run `rate_sync.py`. It compares current code against `SCRAPED_DATA` (updated regularly by maintainers).
+2.  **Automated Scraping**: A browser-based scraper (using Playwright) can be run to fetch the latest tables from the documentation. The scraper parses the HTML tables, extracts weighted TPS/RPM and burndown values, and updates the `SCRAPED_DATA` dictionary in `rate_sync.py`.
+3.  **CI/CD Integration**: The `rate_sync.py` script is designed to return a non-zero exit code if discrepancies are found, making it ideal for pre-deployment checks.
+
+This ensures the reporter never provides stale recommendations based on deprecated weights.
