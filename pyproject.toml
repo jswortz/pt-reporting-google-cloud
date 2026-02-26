@@ -1,0 +1,27 @@
+[project]
+name = "pt-reporting-google-cloud"
+version = "0.1.0"
+description = "PT Opportunity Reporter CLI for Vertex AI"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "google-cloud-aiplatform>=1.139.0",
+    "google-cloud-monitoring>=2.29.1",
+    "matplotlib>=3.10.8",
+    "pandas>=3.0.1",
+    "fpdf2>=2.8.2",
+    "numpy>=1.26.0",
+]
+
+[project.scripts]
+pt-reporter = "pt_opportunity_reporter.capacity_reporter:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["pt_opportunity_reporter"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.uv]
+package = true
