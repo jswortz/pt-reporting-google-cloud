@@ -45,16 +45,5 @@ pt-reporter --project YOUR_PROJECT_ID --model gemini-1.5-pro
 pt-reporter --project YOUR_PROJECT_ID --days 30 --output monthly_report.pdf
 ```
 
-### AI Agent
-This tool includes a built-in AI agent (powered by ADK) that can be interacted with directly for ad-hoc analysis.
-
-```bash
-# Run the agent in CLI mode
-adk run pt_opportunity_reporter
-
-# Start the agent web interface
-adk web pt_opportunity_reporter
-```
-
-## Technical Details
+### Technical Details
 For details on calculation logic, GSU weights, and project structure, see [TECHNICAL_DOCS.md](TECHNICAL_DOCS.md).

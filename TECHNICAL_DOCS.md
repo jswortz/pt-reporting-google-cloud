@@ -91,7 +91,7 @@ The GSU weights and burndown rates are periodically synchronized from the [Offic
 
 To ensure data freshness:
 1.  **Manual Check**: Run `rate_sync.py`. It compares current code against `SCRAPED_DATA` (updated regularly by maintainers).
-2.  **Automated Scraping**: A browser-based scraper (using Playwright) can be run to fetch the latest tables from the documentation. The scraper parses the HTML tables, extracts weighted TPS/RPM and burndown values, and updates the `SCRAPED_DATA` dictionary in `rate_sync.py`.
+2.  **Automated Scraping**: An automated scraping utility (using Playwright) can be run to fetch the latest tables from the documentation. The scraper parses the HTML tables, extracts weighted TPS/RPM and burndown values, and updates the `SCRAPED_DATA` dictionary in `rate_sync.py`.
 3.  **CI/CD Integration**: The `rate_sync.py` script is designed to return a non-zero exit code if discrepancies are found, making it ideal for pre-deployment checks.
 
 This ensures the reporter never provides stale recommendations based on deprecated weights.
