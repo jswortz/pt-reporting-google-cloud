@@ -11,6 +11,7 @@ dependencies = [
     "pandas>=3.0.1",
     "fpdf2>=2.8.2",
     "numpy>=1.26.0",
+    "beautifulsoup4>=4.14.3",
 ]
 
 [project.scripts]

@@ -2,7 +2,7 @@ import argparse
 import os
 import sys
 import pandas as pd
-from pt_opportunity_reporter import metrics_util, analyzer, visualizer, pdf_generator
+from pt_opportunity_reporter import metrics_util, analyzer, visualizer, pdf_generator, rate_sync
 
 def main():
     parser = argparse.ArgumentParser(description="Vertex AI PT Opportunity Reporter & Capacity Planner")
@@ -10,8 +10,13 @@ def main():
     parser.add_argument("--model", help="Model ID (leave blank to scan project for all active models)")
     parser.add_argument("--days", type=int, default=14, help="Lookback duration in days (default: 14)")
     parser.add_argument("--output", default="executive_capacity_report.pdf", help="Output PDF filename")
+    parser.add_argument("--scrape-pt-data", action="store_true", help="Scrape latest PT GSU rates from official docs before running")
 
     args = parser.parse_args()
+    if args.scrape_pt_data:
+        print("\n--- Model Rate Synchronization ---")
+        rate_sync.sync_flow()
+        print("----------------------------------\n")
     hours = args.days * 24
 
     print(f"--- PT Capacity Planner: Ralph Loop Mode ---")

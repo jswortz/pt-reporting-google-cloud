@@ -19,7 +19,14 @@ python3 capacity_reporter.py --project YOUR_PROJECT_ID --days 30
 # Specify output filename
 python3 capacity_reporter.py --project YOUR_PROJECT_ID --output my_report.pdf
 
-```
+### CLI Arguments
+| Flag | Description | Default |
+|------|-------------|---------|
+| `--project` | **(Required)** Google Cloud Project ID. | - |
+| `--model` | Specific model ID to analyze. | Scans project |
+| `--days` | Lookback duration in days. | 14 |
+| `--output` | Target filename for PDF report. | executive_capacity.pdf |
+| `--scrape-pt-data` | **Sync weight constants** by scraping official Google documentation before analysis. | False |
 
 ## Calculation Logic
 

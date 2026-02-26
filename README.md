@@ -13,16 +13,16 @@ Provisioned Throughput (PT) on Vertex AI provides predictable performance and lo
 
 *Note: This tool provides recommendations only. It does not automatically provision or delete capacity.*
 
-## Installation
+### Prerequisites
 
-This project uses `uv` for dependency management.
+- `uv` (for dependency management)
+- `gcloud` CLI installed and authenticated:
+  ```bash
+  gcloud auth login
+  gcloud auth application-default login
+  ```
 
-```bash
-# Clone the repository
-git clone <repository-url>
-cd pt-reporting-google-cloud
-
-# Install dependencies and create a virtual environment
+### Steps
 uv sync
 
 # Install as a CLI tool (optional)
